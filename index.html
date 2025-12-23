@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Trò chơi trắc nghiệm Hóa Học 10</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  /* --- GIAO DIỆN CHUNG --- */
+  body { 
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea, #764ba2); 
+      margin: 0; padding: 0; 
+      color: #333; 
+      min-height: 100vh; 
+      display: flex; 
+      align-items: center; 
+      justify-content: center; 
+      flex-direction: column;
+  }
+  .container { width: 100%; max-width: 900px; padding: 20px; box-sizing: border-box; }
+  .card { 
+      background: #fff; 
+      border-radius: 15px; 
+      padding: 30px;
+      box-shadow: 0 10px 25px rgba(0,0,0,.2); 
+      text-align: center; 
+      margin-bottom: 20px; 
+      position: relative;
+  }
+  
+  /* --- TYPOGRAPHY & INPUT --- */
+  h1 { color: #5a67d8; margin-bottom: 20px; }
+  h2 { font-size: 1.1rem; color: #444; margin-bottom: 20px; line-height: 1.6; text-align: justify; }
+  input { 
+      width: 80%; padding: 12px; margin: 10px 0;
+      border: 1px solid #ddd; border-radius: 6px; outline: none; 
+  }
+  input:focus { border-color: #667eea; }
+  
+  /* --- BUTTONS --- */
+  button { 
+      padding: 12px 24px;
+      border: none; border-radius: 6px; 
+      cursor: pointer; background: #667eea; color: #fff; 
+      font-size: 16px; font-weight: bold; transition: 0.3s; margin: 5px;
+  }
+  button:hover { background: #5a67d8; transform: translateY(-2px); }
+  button.btn-danger { background: #e53e3e; }
+  button.btn-danger:hover { background: #c53030; }
+  button.btn-success { background: #48bb78; }
+  button.btn-success:hover { background: #38a169; }
+  
+  /* --- UTILS --- */
+  .hidden { display: none !important; }
+  .answers { display: flex; flex-direction: column; gap: 10px; }
+  .answers button { 
+      width: 100%; background: #f7fafc; color: #2d3748;
+      border: 1px solid #e2e8f0; text-align: left; padding: 15px; 
+      display: flex; align-items: center; 
+  }
+  .answers button:hover { background: #ebf4ff; border-color: #667eea; }
+  .answers button .opt-label { 
+      font-weight: bold; margin-right: 10px; color: #5a67d8; min-width: 20px; 
+  }
+  
+  /* KHU VỰC ĐỒNG HỒ */
+  .timer-container {
+      display: flex;
+      justify-content: center; align-items: center;
+      margin-bottom: 15px; font-weight: bold; font-size: 1.2rem;
+  }
+  .timer-global { color: #e53e3e; font-size: 1.5rem; }
+  .timer-question { color: #d69e2e; display: none; }
+  
+  .status-bar { font-size: 1.1rem; color: #5a67d8; margin-bottom: 15px; font-weight: bold; display: block; }
+  
+  /* --- CHẾ ĐỘ THI --- */
+  .mode-badge { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 0.8rem; font-weight: bold; margin-bottom: 10px; }
+  .mode-normal { background: #c6f6d5; color: #22543d; }
+  .mode-retry { background: #fed7d7; color: #822727; }
+  .note { color: red; font-size: 0.9rem; margin-top: 10px; font-style: italic; }
+
+  /* --- BẢNG XẾP HẠNG --- */
+  .leaderboard-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.95rem; }
+  .leaderboard-table th, .leaderboard-table td { border: 1px solid #e2e8f0; padding: 10px; text-align: center; }
+  .leaderboard-table th { background-color: #5a67d8; color: white; }
+  .leaderboard-table tr:nth-child(even) { background-color: #f7fafc; }
+  .rank-1 { background-color: #fff5cb !important; font-weight: bold; color: #d69e2e; }
+  .rank-2 { background-color: #e6fffa !important; font-weight: bold; color: #38b2ac; }
+  .rank-3 { background-color: #fff5f5 !important; font-weight: bold; color: #e53e3e; }
+  .empty-data { padding: 20px; color: #718096; font-style: italic; }
+
+  /* --- ADMIN AREA --- */
+  .admin-trigger { position: absolute; top: 15px; right: 15px; cursor: pointer; opacity: 0.6; font-size: 1.5rem; }
+  .admin-trigger:hover { opacity: 1; transform: scale(1.1); }
+  #teacher-secure-area {
+      border: 2px dashed #cbd5e0; background: #fffaf0; 
+      padding: 15px; border-radius: 8px; margin-top: 15px;
+  }
+
+  /* --- REVIEW --- */
+  .review-container { text-align: left; max-height: 500px; overflow-y: auto; border: 1px solid #eee; padding: 10px; margin-top: 15px; border-radius: 8px; }
+  .review-item { padding: 10px; margin-bottom: 10px; border-bottom: 1px solid #eee; font-size: 0.95rem; }
+  .review-correct { background-color: #f0fff4; border-left: 4px solid #48bb78; }
+  .review-wrong { background-color: #fff5f5; border-left: 4px solid #f56565; }
+  .label-ans { font-weight: bold; margin-right: 5px; }
+  .txt-green { color: #2f855a; font-weight: bold; }
+  .txt-red { color: #c53030; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <div id="welcome" class="card">
+    <h1>KIỂM TRA HÓA HỌC 10</h1>
+    <p>Tổng ngân hàng: ~76 câu | Đề thi: 45 câu ngẫu nhiên</p>
+    <p>Thời gian: 15 phút | Điểm: +0.23/câu</p>
+    <div style="background: #fff5f5; padding: 10px; border-radius: 8px; margin-bottom: 15px; border: 1px dashed #fc8181;">
+        <p style="color: #c53030; font-weight: bold; margin: 5px 0;">⚠️ QUY ĐỊNH THỜI GIAN (ẨN ĐỒNG HỒ)</p>
+        <p style="margin: 5px 0;">⚡ Vòng 1: Giới hạn <strong>30 giây/câu</strong></p>
+        <p style="margin: 5px 0;">⚡ Vòng 2: Giới hạn <strong>20 giây/câu</strong></p>
+        <p style="font-size: 0.85rem; font-style: italic;">(Hết thời gian không chọn đáp án sẽ tính là SAI)</p>
+    </div>
+ 
+    <input id="name" placeholder="Nhập Họ và tên của bạn">
+    <input id="class" placeholder="Nhập Lớp">
+    <br>
+    <button onclick="startQuiz()">Bắt đầu làm bài</button>
+  </div>
+
+  <div id="leaderboard-section" class="card">
+    <div class="admin-trigger" onclick="unlockAdmin()" title="Khu vực giáo viên">🔒</div>
+    <h3 style="color: #718096; margin-bottom: 5px;">HỆ THỐNG LƯU TRỮ KẾT QUẢ</h3>
+    <p style="font-size: 0.9rem; color: #a0aec0; font-style: italic;">Dữ liệu được bảo mật. Chỉ giáo viên mới có thể xem.</p>
+
+    <div id="teacher-secure-area" class="hidden">
+        <h3 style="margin: 0 0 15px 0; color: #d69e2e; border-bottom: 1px solid #e2e8f0; padding-bottom:10px;">
+            ⚙️ Bảng Tổng Hợp Kết Quả (Admin)
+        </h3>
+        
+        <div style="display: flex; justify-content: center; gap: 10px; margin-bottom: 15px;">
+            <button class="btn-success" onclick="exportExcel()">📥 Xuất Excel</button>
+            <button class="btn-danger" onclick="clearHistory()">🗑️ Xóa dữ liệu lớp</button>
+            <button onclick="hideAdmin()" style="background: #718096;">❌ Đóng bảng</button>
+        </div>
+
+        <div style="overflow-x: auto; max-height: 400px; overflow-y: auto;">
+            <table class="leaderboard-table">
+                <thead>
+                    <tr>
+                        <th style="position: sticky; top: 0;">Hạng</th>
+                        <th style="position: sticky; top: 0;">Họ và Tên</th>
+                        <th style="position: sticky; top: 0;">Lớp</th>
+                        <th style="position: sticky; top: 0;">Điểm</th>
+                        <th style="position: sticky; top: 0;">Thời gian nộp</th>
+                    </tr>
+                </thead>
+                <tbody id="leaderboard-body"></tbody>
+            </table>
+        </div>
+    </div>
+  </div>
+
+  <div id="quiz" class="card hidden">
+    <div class="timer-container">
+        <span class="timer-global">⏱ <span id="time">15:00</span></span>
+        <span class="timer-question" id="q-timer-display" style="display:none"></span>
+    </div>
+    <div id="mode-display" class="mode-badge mode-normal">Vòng 1: Làm bài</div>
+    <div class="status-bar">Câu hỏi: <span id="q-index"></span></div>
+    <h2 id="question"></h2>
+    <div class="answers" id="answers"></div>
+  </div>
+
+  <div id="result" class="card hidden">
+    <h1>KẾT QUẢ</h1>
+    <div id="info" style="margin-bottom: 20px; font-size: 1.1rem;"></div>
+    <h2 id="final-score" style="color: #e53e3e; font-size: 2rem;"></h2>
+    <p id="stats"></p>
+    <div style="margin-top: 20px;">
+        <button onclick="toggleReview()" style="background: #ed8936;">🔍 Xem đáp án</button>
+        <button onclick="resetAll()">🔄 Quay về màn hình chính</button>
+    </div>
+  </div>
+
+  <div id="review-panel" class="card hidden">
+    <h1>CHI TIẾT ĐÁP ÁN</h1>
+    <button onclick="closeReview()" style="background: #718096; margin-bottom: 15px;">⬅ Quay lại kết quả</button>
+    <div id="review-content" class="review-container"></div>
+  </div>
+
+</div>
+
+<script>
+// --- CẤU HÌNH ---
+const TEACHER_PASSWORD = "123";
+
+/* ========================================================================
+   NGÂN HÀNG CÂU HỎI CHUẨN (ĐÃ KIỂM TRA ĐÁP ÁN)
+   ======================================================================== */
+const rawQuestions = [
+  {q:"Câu 1. Từ thích hợp điền vào chỗ trống là “Trong một chu kì, theo chiều tăng dần điện tích hạt nhân, bán kính nguyên tử của các nguyên tố có xu hướng ……., độ âm điện của nguyên tử các nguyên tố có xu hướng ………”", a:"tăng dần, tăng dần", b:"tăng dần, giảm dần", c:"giảm dần, giảm dần", d:"giảm dần, tăng dần", correct:"d"},
+  {q:"Câu 2. Theo độ âm điện của Pauling, nguyên tử có độ âm điện lớn nhất trong bảng tuần hoàn là", a:"F", b:"H", c:"He", d:"O", correct:"a"},
+  {q:"Câu 3. Sắp xếp tính base của NaOH, Mg(OH)2, Al(OH)3 theo chiều giảm dần là", a:"NaOH, Mg(OH)2, Al(OH)3", b:"Al(OH)3, Mg(OH)2, NaOH", c:"Mg(OH)2, Al(OH)3, NaOH", d:"Mg(OH)2, NaOH, Al(OH)3", correct:"a"},
+  {q:"Câu 4. Trong bảng tuần hoàn các nguyên tố hóa học, nguyên tố có tính phi kim mạnh nhất là", a:"Iodine (I)", b:"Hydrogen (H)", c:"Caesium (Cs)", d:"Fluorine (F)", correct:"d"},
+  {q:"Câu 5. Trong các hydroxide dưới đây, hydroxide lưỡng tính là", a:"Al(OH)3", b:"Mg(OH)2", c:"NaOH", d:"LiOH", correct:"a"},
+  {q:"Câu 6. Đại lượng đặc trưng cho khả năng hút electron của một nguyên tử khi tạo thành liên kết hóa học là", a:"bán kính nguyên tử", b:"độ âm điện", c:"năng lượng ion hóa", d:"điện tích hạt nhân", correct:"b"},
+  {q:"Câu 7. Trong chu kì từ trái sang phải theo chiều điện tích hạt nhân Z tăng dần ta có", a:"tính kim loại tăng, tính phi kim giảm", b:"tính kim loại giảm, tính phi kim tăng", c:"tính kim loại tăng, tính phi kim tăng", d:"tính kim loại giảm, tính phi kim giảm", correct:"b"},
+  {q:"Câu 8. Nguyên tử của nguyên tố A có 3 electron ở phân lớp s, vậy A thuộc chu kì mấy", a:"4", b:"1", c:"3", d:"2", correct:"d"},
+  {q:"Câu 9. Cho dãy các nguyên tố nhóm IA: Li – Na – K – Rb – Cs. Từ Li đến Cs, theo chiều tăng điện tích hạt nhân, tính kim loại thay đổi theo chiều nào", a:"Giảm dần", b:"Giảm rồi tăng", c:"Tăng dần", d:"Tăng rồi giảm", correct:"c"},
+  {q:"Câu 10. Nguyên tố X thuộc chu kì 4. Vậy số lớp electron của X là", a:"6", b:"5", c:"7", d:"4", correct:"d"},
+  {q:"Câu 11. Trong một phân nhóm chính từ trên xuống dưới bán kính nguyên tử", a:"Tăng dần", b:"Giảm dần", c:"Không thay đổi", d:"Tăng rồi giảm", correct:"a"},
+  {q:"Câu 12. Nguyên tố aluminium (Al) thuộc nhóm IIA và nguyên tố sulfur (S) thuộc nhóm VIA của bảng tuần hoàn. Công thức hóa học của oxide (ứng với hóa trị cao nhất) của hai nguyên tố trên là", a:"AlO3, SO3", b:"Al2O3, SO3", c:"AlO3, SO2", d:"Al2O3, SO2", correct:"b"},
+  {q:"Câu 13. Nguyên tử nguyên tố G có cấu hình electron là [Ne] 3s2 3p4. Vị trí của G trong bảng tuần hoàn là", a:"ô thứ 16, chu kì 3, nhóm VIA", b:"ô thứ 26, chu kì 3, nhóm IVB", c:"ô thứ 16, chu kì 2, nhóm IVA", d:"ô thứ 26, chu kì 3, nhóm VIA", correct:"a"},
+  {q:"Câu 14. Nguyên tử nguyên tố X có cấu hình e là [Ar] 3d6 4s2. Vị trí của X trong bảng tuần hoàn là", a:"Chu kỳ 3, nhóm VIIIA", b:"Chu kỳ 4, nhóm IIB", c:"Chu kỳ 4, nhóm IIA", d:"Chu kỳ 4, nhóm VIIIB", correct:"d"},
+  {q:"Câu 15. Nguyên tố Ca có số hiệu nguyên tử là 20. Phát biểu nào sau đây về Ca là không đúng", a:"Số electron ở vỏ nguyên tử của nguyên tố Ca là 20", b:"Vỏ của nguyên tử Ca có 4 lớp electron và lớp ngoài cùng có 2 electron", c:"Hạt nhân của nguyên tử Ca có 20 proton", d:"Nguyên tố Ca là một phi kim", correct:"d"},
+  {q:"Câu 16. Nguyên tố Y ở chu kì 3, nhóm IA trong bảng tuần hoàn. Tính chất hóa học cơ bản của Y là", a:"kim loại", b:"khí hiếm", c:"phi kim", d:"base", correct:"a"},
+  {q:"Câu 17. Y thuộc chu kì 4, nhóm IIA. Công thức oxide và hydroxide cao nhất của Y lần lượt là", a:"YO, YOH", b:"Y2O, YOH", c:"Y2O5, Y(OH)2", d:"YO, Y(OH)2", correct:"d"},
+  {q:"Câu 18. Nguyên tố potassium thuộc ô 19 trong bảng tuần hoàn. Cấu tạo nguyên tử này là", a:"Có 19 electron, 4 lớp electron và lớp ngoài cùng có 1 electron", b:"Có 20 electron, 4 lớp electron và lớp ngoài cùng có 2 electron", c:"Có 19 electron, 3 lớp electron và lớp ngoài cùng có 9 electron", d:"Có 19 electron, 1 lớp electron và lớp ngoài cùng có 4 electron", correct:"a"},
+  {q:"Câu 19. Nguyên tử nguyên tố sulfur (S) có 16 proton. Công thức oxide cao nhất và tính chất của oxide đó là", a:"SO2, tính acid oxide", b:"SO3, tính acid oxide", c:"SO2, tính basic oxide", d:"SO3, tính basic oxide", correct:"b"},
+  {q:"Câu 20. Y là nguyên tố nhóm A có công thức oxide cao nhất là Y2O5. Y thuộc nhóm", a:"IIA", b:"VA", c:"IIIA", d:"VIA", correct:"b"},
+  {q:"Câu 21. Nguyên tử 23Z có cấu hình electron là 1s22s22p63s1. Z có", a:"11 neutron, 12 proton", b:"11 proton, 12 neutron", c:"13 proton, 10 neutron", d:"11 proton, 12 electron", correct:"b"},
+  {q:"Câu 22. Ở trạng thái cơ bản, cấu hình electron của nguyên tử Na (Z = 11) là", a:"1s22s22p63s2", b:"1s22s22p63s1", c:"1s22s22p53s2", d:"1s22s22p43s1", correct:"b"},
+  {q:"Câu 23. Vị trí của nguyên tử nguyên tố X có Z = 27 trong bảng tuần hoàn là", a:"chu kì 4, nhóm VIIB", b:"chu kì 4, nhóm VIIIB", c:"chu kì 4, nhóm IIA", d:"chu kì 3, nhóm IIB", correct:"b"},
+  {q:"Câu 24. Nguyên tố có cấu hình electron hóa trị 4d25s2 ở vị trí nào trong bảng tuần hoàn", a:"Chu kì 4, nhóm VB", b:"Chu kì 4, nhóm IIA", c:"Chu kì 5, nhóm IIA", d:"Chu kì 5, nhóm IVB", correct:"d"},
+  {q:"Câu 26. Số proton và số neutron có trong một nguyên tử nhôm lần lượt là", a:"12 và 14", b:"13 và 13", c:"13 và 14", d:"14 và 15", correct:"c"},
+  {q:"Câu 27. Một nguyên tố thuộc nhóm VIA, chu kì 3. Điện tích hạt nhân của nguyên tố đó là", a:"+15", b:"+16", c:"+17", d:"+18", correct:"b"},
+  {q:"Câu 28. Nguyên tố R thuộc nhóm VIA. Công thức oxide cao nhất của R là", a:"RO2", b:"RO3", c:"R2O5", d:"R2O7", correct:"b"},
+  {q:"Câu 29. Công thức chung các oxide của kim loại R nhóm IA có dạng", a:"RO", b:"R2O", c:"R2O3", d:"RO2", correct:"b"},
+  {q:"Câu 30. Theo quy tắc octet (bát tử), trong quá trình hình thành liên kết hóa học, nguyên tử các nguyên tố nhóm A có xu hướng tạo thành lớp vỏ ngoài cùng có", a:"8 electron tương ứng với khí hiếm gần nhất", b:"2 electron tương ứng với kim loại gần nhất", c:"8 electron tương ứng với khí hiếm gần nhất (hoặc 2 electron với khí hiếm helium)", d:"6 electron tương ứng với phi kim gần nhất", correct:"c"},
+  {q:"Câu 31. Mô tả sự hình thành ion của nguyên tử O (Z = 8) theo quy tắc octet là", a:"O + 2e → O2−", b:"O → O2+ + 2e", c:"O + 6e → O6−", d:"O + 2e → O2+", correct:"a"},
+  {q:"Câu 32. Liên kết hóa học là", a:"sự kết hợp của các hạt cơ bản hình thành nguyên tử bền vững", b:"sự kết hợp giữa các nguyên tử tạo thành phân tử hay tinh thể bền vững hơn", c:"sự kết hợp của các phân tử hình thành các chất bền vững", d:"sự kết hợp của chất tạo thành vật thể bền vững", correct:"b"},
+  {q:"Câu 33. Mô tả sự hình thành ion của nguyên tử Ca (Z = 20) theo quy tắc octet là", a:"Ca + 2e → Ca2−", b:"Ca → Ca2+ + 2e", c:"Ca + 6e → Ca6−", d:"Ca + 2e → Ca2+", correct:"b"},
+  {q:"Câu 34. Mô tả sự hình thành ion của nguyên tử S (Z = 16) theo quy tắc octet là", a:"S + 2e → S2−", b:"S → S2+ + 2e", c:"S → S6+ + 6e", d:"S → S2− + 2e", correct:"a"},
+  {q:"Câu 35. Nguyên tử nguyên tố nào sau đây có xu hướng đạt cấu hình electron bền vững của khí hiếm helium khi tham gia hình thành liên kết hóa học", a:"fluorine", b:"oxygen", c:"hydrogen", d:"chlorine", correct:"c"},
+  {q:"Câu 36. Nguyên tử X có điện tích hạt nhân là +20. Khi hình thành liên kết hóa học X có xu hướng", a:"nhường 8 electron", b:"nhận 6 electron", c:"nhận 2 electron", d:"nhường 2 electron", correct:"d"},
+  {q:"Câu 37. Trong các nguyên tử dưới đây, nguyên tử có cấu hình electron bền vững là", a:"Na (Z = 11)", b:"Cl (Z = 17)", c:"Ne (Z = 10)", d:"O (Z = 8)", correct:"c"},
+  {q:"Câu 38. Nguyên tử Y có 15 proton. Khi hình thành liên kết hóa học Y có xu hướng hình thành ion có cấu hình electron là", a:"1s22s22p63s23p3", b:"1s22s22p63s23p6", c:"1s22s22p6", d:"1s22s22p63s23p64s2", correct:"b"},
+  {q:"Câu 39. Trong các phản ứng hoá học, nguyên tử kim loại có khuynh hướng", a:"nhận thêm electron", b:"nhận hay nhường electron phụ thuộc phản ứng", c:"nhường bớt electron", d:"nhận hay nhường electron phụ thuộc kim loại", correct:"c"},
+  {q:"Câu 40. Liên kết ion là liên kết được hình thành bởi", a:"sự góp chung các electron độc thân", b:"sự cho – nhận cặp electron hoá trị", c:"lực hút tĩnh điện giữa các ion mang điện trái dấu", d:"lực hút tĩnh điện giữa các ion dương và electron tự do", correct:"c"},
+  {q:"Câu 41. Nguyên tử nguyên tố nào sau đây có xu hướng nhường 2 electron khi hình thành liên kết hóa học", a:"magnesium (Z = 12)", b:"fluorine (Z = 9)", c:"aluminium (Z = 13)", d:"sodium (Z = 11)", correct:"a"},
+  {q:"Câu 42. Chỉ ra nội dung không đúng khi nói về ion", a:"Ion là phần tử mang điện", b:"Ion âm gọi là cation, ion dương gọi là anion", c:"Ion có thể chia thành ion đơn nguyên tử và ion đa nguyên tử", d:"Ion được hình thành khi nguyên tử nhường hay nhận electron", correct:"b"},
+  {q:"Câu 43. Cho các phân tử: H2, CO2, HCl, Cl2. Có bao nhiêu phân tử có cực", a:"1", b:"2", c:"3", d:"4", correct:"a"},
+  {q:"Câu 44. Phân tử nào phân cực mạnh nhất", a:"NaF", b:"NaCl", c:"NaBr", d:"NaI", correct:"a"},
+  {q:"Câu 45. Các chất mà phân tử không phân cực là", a:"HBr, CO2, CH4", b:"Cl2, CO2, C2H2", c:"HCl, C2H2, Br2", d:"NH3, Br2, C2H4", correct:"b"},
+  {q:"Câu 46. Liên kết hóa học giữa các nguyên tử trong phân tử HCl thuộc loại liên kết", a:"cộng hóa trị không cực.", b:"hydrogen.", c:"cộng hoá trị có cực.", d:"ion.", correct:"c"},
+  {q:"Câu 47. Liên kết hoá học giữa các nguyên tử trong phân tử H2O là liên kết", a:"cộng hóa trị không phân cực.", b:"hydrogen.", c:"cộng hoá trị phân cực.", d:"ion.", correct:"c"},
+  {q:"Câu 48. Liên kết được tạo nên giữa hai nguyên tử bằng một hay nhiều cặp electron chung là", a:"liên kết ion.", b:"liên kết cộng hoá trị.", c:"liên kết kim loại.", d:"liên kết hydrogen.", correct:"b"},
+  {q:"Câu 49. Dãy gồm các chất trong phân tử chỉ có liên kết cộng hoá trị phân cực là", a:"O2, H2O, NH3.", b:"H2O, HF, H2S.", c:"HCl, O3, H2S.", d:"HF, Cl2, H2O.", correct:"b"},
+  {q:"Câu 50. Trong phân tử nitơ, các nguyên tử liên kết với nhau bằng liên kết", a:"cộng hóa trị không cực.", b:"ion yếu.", c:"ion mạnh.", d:"cộng hóa trị phân cực.", correct:"a"},
+  {q:"Câu 51. Hợp chất nào sau đây nitơ có cộng hóa trị 4", a:"NH4+", b:"NH3.", c:"NO.", d:"N2.", correct:"a"},
+  {q:"Câu 52. Trong phân tử sẽ có liên kết cộng hoá trị phân cực nếu cặp electron chung", a:"ở giữa hai nguyên tử.", b:"lệch về một phía của một nguyên tử.", c:"chuyển hẳn về một nguyên tử.", d:"nhường hẳn về một nguyên tử.", correct:"b"},
+  {q:"Câu 53. Liên kết hydrogen là", a:"liên kết được hình thành bởi lực hút tĩnh điện giữa các ion trái dấu.", b:"liên kết được hình thành bởi một hay nhiều cặp electron chung giữa hai nguyên tử.", c:"liên kết mà cặp electron chung được đóng góp từ một nguyên tử.", d:"liên kết yếu được hình thành giữa nguyên tử H (đã liên kết với một nguyên tử có độ âm điện lớn) với một nguyên tử khác (có độ âm điện lớn) còn cặp electron riêng.", correct:"d"},
+  {q:"Câu 54. Những liên kết có lực liên kết yếu như", a:"liên kết hydrogen và tương tác Van der Waals.", b:"liên kết ion và liên kết cộng hóa trị.", c:"liên kết ion và liên kết hydrogen.", d:"liên kết hydrogen và liên kết cộng hóa trị.", correct:"a"},
+  {q:"Câu 55. Chất nào sau đây có thể tạo liên kết hydrogen", a:"BF3.", b:"CH4.", c:"CH3OH.", d:"H2S.", correct:"c"},
+  {q:"Câu 56. Cho sơ đồ liên kết giữa hai phân tử acid CH3COOH. Trong sơ đồ trên, đường nét đứt đại diện cho", a:"liên kết cộng hóa trị có cực.", b:"liên kết ion.", c:"liên kết cho – nhận.", d:"liên kết hydrogen.", correct:"d"},
+  {q:"Câu 57. Liên kết hydrogen không được hình thành giữa hai phân tử nào sau đây", a:"2 phân tử H2O.", b:"2 phân tử HF.", c:"1 phân tử H2O và 1 phân tử CH4.", d:"1 phân tử H2O và 1 phân tử NH3.", correct:"c"},
+  {q:"Câu 58. Một phân tử nước có thể tạo liên kết hydrogen tối đa với bao nhiêu phân tử nước khác", a:"1.", b:"2.", c:"3.", d:"4.", correct:"d"},
+  {q:"Câu 59. Một loại liên kết rất yếu, hình thành do lực hút tĩnh điện giữa các cực trái dấu của phân tử, gọi là", a:"liên kết cộng hóa trị.", b:"liên kết ion.", c:"tương tác Van Der Waals.", d:"liên kết cho – nhận.", correct:"c"},
+  {q:"Câu 60. Trong dãy halogen, tương tác van der Waals (1) …… theo sự (2) …. của số electron (và proton) trong phân tử, làm (3) …. nhiệt độ nóng chảy, nhiệt độ sôi của các chất", a:"(1) tăng, (2) tăng, (3) tăng.", b:"(1) tăng, (2) giảm, (3) tăng.", c:"(1) giảm, (2) tăng, (3) giảm.", d:"(1) giảm, (2) tăng, (3) tăng.", correct:"a"},
+  {q:"Câu 61. Mức độ ảnh hưởng của tương tác van der Waals so với liên kết hydrogen", a:"yếu hơn.", b:"mạnh hơn.", c:"cân bằng.", d:"không so sánh được.", correct:"a"},
+  {q:"Câu 62. Liên kết hydrogen là loại liên kết hóa học được hình thành giữa các nguyên tử nào sau đây", a:"Phi kim và hydrogen trong hai phân tử khác nhau.", b:"Phi kim và hydrogen trong cùng một phân tử.", c:"Phi kim có độ âm điện lớn và nguyên tử hydrogen.", d:"F, O, N có độ âm điện lớn, đồng thời có cặp electron hóa trị chưa liên kết và nguyên tử hydrogen linh động.", correct:"d"},
+  {q:"Câu 63. Tương tác Van Der Waals tồn tại giữa những", a:"ion.", b:"hạt proton.", c:"hạt neutron.", d:"phân tử.", correct:"d"},
+  {q:"Câu 64. Trong phân tử, khi các electron di chuyển tập trung về một phía bất kì của phân tử sẽ hình thành nên các", a:"lưỡng cực tạm thời.", b:"lưỡng cực cảm ứng.", c:"lưỡng cực vĩnh viễn.", d:"một ion âm.", correct:"a"},
+  {q:"Câu 65. Sulfur (S) là nguyên tố ở ô số 16, chu kì 3, nhóm VIA của bảng tuần hoàn. Chọn phát biểu sai trong các phát biểu sau:", a:"Cấu hình electron của S là: 1s22s22p6 3s23p4", b:"Nguyên tố S có tính phi kim.", c:"Công thức oxide cao nhất của S có dạng là SO2 và là acidic oxide.", d:"Hydroxide cao nhất của S có dạng H2SO4 và có tính acid.", correct:"c"},
+  {q:"Câu 66. Sodium (Na) ở ô số 11, chu kì 3, nhóm IA của bảng tuần hoàn. Chọn phát biểu sai trong các phát biểu sau:", a:"Nguyên tử Na có 3 lớp electron và có 10 electron p.", b:"Nguyên tố Na có tính kim loại.", c:"Công thức oxide cao nhất của Na có dạng Na2O và là basic oxide.", d:"Hydroxide cao nhất của Na có dạng NaOH và có tính base mạnh.", correct:"a"},
+  {q:"Câu 67. Phosphorus (P) ở ô số 15, chu kì 3, nhóm VA của bảng tuần hoàn. Chọn phát biểu sai trong các phát biểu sau:", a:"Nguyên tử P có 5 electron hóa trị và có 6 electron s.", b:"Nguyên tố P có tính kim loại.", c:"Công thức oxide cao nhất của P có dạng là P2O5 và là acidic oxide.", d:"Hydroxide cao nhất của P có dạng H3PO4 và là acid trung bình.", correct:"b"},
+  {q:"Câu 68. Cho các nguyên tố X, Y, Z với số hiệu nguyên tử lần lượt là 11, 12, 13. Chọn phát biểu sai trong các phát biểu sau:", a:"Các nguyên tố này đều là kim loại.", b:"Các nguyên tố này đều thuộc cùng một chu kì.", c:"Thứ tự giảm dần tính kim loại: X > Y > Z.", d:"Thứ tự tăng dần tính base: XOH < Y(OH)2 < Z(OH)3.", correct:"d"},
+  {q:"Câu 69. Cho các nguyên tố X, Y, Z với số hiệu nguyên tử lần lượt là 9, 17, 35. Chọn phát biểu sai trong các phát biểu sau:", a:"Các nguyên tố này đều là phi kim.", b:"Các nguyên tố này đều thuộc cùng một nhóm.", c:"Thứ tự tăng dần tính kim loại: X < Y < Z.", d:"Thứ tự độ âm điện: X < Y < Z.", correct:"d"},
+  {q:"Câu 70. Xét hai kim loại sodium (Z = 11) và magnesium (Z = 12). Chọn phát biểu sai trong các phát biểu sau:", a:"Hai nguyên tố sodium, magnessium đều thuộc cùng một chu kì trong bảng tuần hoàn.", b:"Khi tham gia hình thành liên kết hóa học, sodium và magnessium đều có xu hướng nhận electron.", c:"Sau khi tham gia quá trình tạo thành ion, sodium, magnessium đều tạo thành ion mang điện dương.", d:"Ceasium là nguyên tố cùng nhóm với sodium, khi hình thành liên kết hóa học, ceasium nhường 1 electron để tạo thành cation Cs+.", correct:"b"},
+  {q:"Câu 71. Số hiệu nguyên tử của hai nguyên tố X, Y lần lượt là 19 và 17. Chọn phát biểu sai trong các phát biểu sau:", a:"Nguyên tố X là kim loại, nguyên tố Y là phi kim.", b:"Để hình thành liên kết hóa học trong hợp chất giữa X và Y, nguyên tử X đã nhường 1 electron, nguyên tử Y nhận một electron.", c:"Khi tham gia phản hóa học tạo thành ion, tổng số hạt mang điện trong ion tạo ra từ nguyên tử X là 35.", d:"Khi tham gia hình thành liên kết hóa học, cả X và Y tạo ion có cấu hình electron tương tự như khí hiếm.", correct:"c"},
+  {q:"Câu 72. Potassium iodide (KI) được sử dụng như một loại thuốc long đờm. Chọn phát biểu sai trong các phát biểu sau:", a:"Trong phân tử KI, các nguyên tử K và I đều đã đạt được cấu hình bền của khí hiếm gần nhất.", b:"Liên kết trong phân tử KI là liên kết ion.", c:"Hợp chất được tạo thành từ ion K+ và ion I-.", d:"Hợp chất KI dễ tan trong nước, khi tan trong nước tạo thành dung dịch dẫn điện.", correct:"a"},
+  {q:"Câu 73. Cho các phát biểu về sự hình thành liên kết hóa học trong phân tử potassium chloride. Chọn phát biểu sai:", a:"Nguyên tử K nhường electron, nguyên tử Cl nhận electron để trở thành các ion.", b:"Hai ion K+ và Cl- được tạo thành đều có cấu hình của khí hiếm neon (10Ne).", c:"Lực hút tĩnh điện giữa các ion mang điện trái dấu trong phân tử (hay tinh thể) sẽ tạo ra liên kết ion.", d:"Sự hình thành liên kết trong phân tử NaF với Na (Z = 10) và F (Z = 9) cũng có bản chất hình thành dựa trên sự nhường nhận electron tương tự như phân tử KCl.", correct:"b"},
+  {q:"Câu 74. Sodium sulfide (Na2S) là một hợp chất hóa học. Chọn phát biểu sai trong các phát biểu sau:", a:"Để hình thành liên kết hóa học trong phân tử Na2S mỗi nguyên tử S nhận 2 electron từ 2 nguyên tử Na.", b:"Phân tử Na2S được tạo thành từ 2 cation Na+ và 1 anion S2-.", c:"Liên kết hóa học trong phân tử Na2S hình thành từ các cặp electron dùng chung.", d:"Tổng số hạt mang điện âm trong phân tử Na2S là 38 hạt.", correct:"c"},
+  {q:"Câu 75. Chọn phát biểu sai trong các phát biểu sau:", a:"Quá trình chưng cất rượu, C2H5OH bay hơi trước H2O mặc dù khối lượng phân tử của C2H5OH lớn hơn nhiều so với khối lượng phân tử của H2O.", b:"Khối lượng phân tử càng lớn thì nhiệt độ nóng chảy, nhiệt độ sôi càng thấp.", c:"Nhờ liên kết hydrogen, các phân tử nước có thể tập hợp với nhau, ngay cả ở thể hơi, thành một cụm phân tử.", d:"Tương tác van der Waals làm tăng nhiệt độ nóng chảy và nhiệt độ sôi các chất, nhưng ở mức độ ảnh hưởng mạnh hơn so với liên kết hydrogen.", correct:"d"},
+  {q:"Câu 76. Cho bảng số liệu nhiệt độ sôi của H2O và H2S. Chọn phát biểu sai:", a:"Do có khả năng tạo liên kết hydrogen giữa các phân tử nên nước có nhiệt độ sôi cao hơn hydrogen sulfide.", b:"Số liên kết trong phân tử H2O bằng số liên kết trong phân tử H2S.", c:"Liên kết O-H trong phân tử H2O kém phân cực hơn liên kết S-H trong phân tử H2S.", d:"Mỗi nguyên tử oxygen và sulfur đều còn 2 cặp electron chưa tham gia liên kết.", correct:"c"}
+];
+
+// ================== LOGIC TRÒ CHƠI ==================
+let examQuestions = []; 
+let currentQuestions = []; 
+let currentIndex = 0;
+let score = 0;
+let wrongList = [];
+let timer;
+// CẬP NHẬT: THAY ĐỔI THỜI GIAN THÀNH 15 PHÚT
+let timeLeft = 15 * 60; 
+let isRetryMode = false;
+
+// CẤU HÌNH THỜI GIAN MỖI CÂU
+let questionTimer;
+let questionTimeLeft = 30;
+
+function shuffle(array) {
+  let currentIndex = array.length, randomIndex;
+  while (currentIndex != 0) {
+    randomIndex = Math.floor(Math.random() * currentIndex);
+    currentIndex--;
+    [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+  }
+  return array;
+}
+
+function startQuiz() {
+  const name = document.getElementById("name").value.trim();
+  const cls = document.getElementById("class").value.trim();
+  if (!name || !cls) { alert("Vui lòng nhập đầy đủ Họ tên và Lớp!"); return; }
+
+  let allAvailableQuestions = [...rawQuestions];
+  shuffle(allAvailableQuestions);
+  // CẤU HÌNH: 45 CÂU
+  examQuestions = allAvailableQuestions.slice(0, 45);
+  examQuestions.forEach(q => delete q.userSelected);
+
+  currentQuestions = examQuestions; 
+   
+  currentIndex = 0;
+  score = 0;
+  wrongList = [];
+  isRetryMode = false;
+  // CẬP NHẬT: RESET THỜI GIAN 15 PHÚT KHI BẮT ĐẦU
+  timeLeft = 15 * 60;
+
+  document.getElementById("welcome").classList.add("hidden");
+  document.getElementById("leaderboard-section").classList.add("hidden"); 
+  document.getElementById("quiz").classList.remove("hidden");
+  document.getElementById("mode-display").className = "mode-badge mode-normal";
+  document.getElementById("mode-display").innerText = "Vòng 1: Làm bài chính thức (+0.23đ)";
+  
+  timer = setInterval(updateTime, 1000);
+  showQuestion();
+}
+
+function updateTime() {
+  timeLeft--;
+  let m = Math.floor(timeLeft / 60);
+  let s = timeLeft % 60;
+  document.getElementById("time").innerText = `${m}:${s < 10 ? '0' : ''}${s}`;
+  if (timeLeft <= 0) {
+    finishQuiz();
+  }
+}
+
+function showQuestion() {
+  // Xóa timer cũ của câu trước
+  clearInterval(questionTimer);
+  if (currentIndex >= currentQuestions.length) {
+    if (!isRetryMode && wrongList.length > 0 && timeLeft > 0) {
+      startRetryMode();
+      return;
+    }
+    finishQuiz();
+    return;
+  }
+
+  const q = currentQuestions[currentIndex];
+  document.getElementById("q-index").innerText = `${currentIndex + 1}/${currentQuestions.length}`;
+  // EDIT: Loại bỏ "Câu X." khi hiển thị
+  document.getElementById("question").innerText = q.q.replace(/^Câu\s+\d+[.:]\s*/i, "");
+  const ansDiv = document.getElementById("answers");
+  ansDiv.innerHTML = "";
+  let options = [
+    { key: 'a', content: q.a },
+    { key: 'b', content: q.b },
+    { key: 'c', content: q.c },
+    { key: 'd', content: q.d }
+  ];
+  shuffle(options);
+
+  options.forEach((opt, index) => {
+    const btn = document.createElement("button");
+    const label = String.fromCharCode(65 + index); 
+    btn.innerHTML = `<span class="opt-label">${label}.</span> ${opt.content}`;
+    btn.onclick = () => checkAnswer(opt.key); 
+    ansDiv.appendChild(btn);
+  });
+  
+  // LOGIC ĐẾM NGƯỢC
+  let limit = 0;
+  const timerDisplay = document.getElementById("q-timer-display");
+  timerDisplay.style.display = "none";
+  if (!isRetryMode) {
+      limit = 30; // Vòng 1: 30s
+  } else {
+      limit = 20; // Vòng 2: 20s
+  }
+
+  questionTimeLeft = limit;
+  questionTimer = setInterval(() => {
+      questionTimeLeft--;
+      if (questionTimeLeft <= 0) {
+          clearInterval(questionTimer);
+          checkAnswer(null);
+      }
+  }, 1000);
+}
+
+function checkAnswer(selectedKey) {
+  clearInterval(questionTimer);
+
+  const q = currentQuestions[currentIndex];
+  q.userSelected = selectedKey;
+  if (selectedKey === q.correct) {
+    if (isRetryMode) {
+        score += 0.15;
+    } else {
+        score += 0.23;
+    }
+  } else {
+    if (isRetryMode) score -= 0.1;
+    else wrongList.push(q); 
+  }
+
+  currentIndex++;
+  showQuestion();
+}
+
+function startRetryMode() {
+  alert("Bạn đã hoàn thành lượt 1. Bây giờ sẽ chuyển sang làm lại những câu sai!\n(Lưu ý: Thời gian mỗi câu là 20s - Ẩn đồng hồ)");
+  isRetryMode = true;
+  currentQuestions = [...wrongList]; 
+  wrongList = []; 
+  currentIndex = 0;
+  document.getElementById("mode-display").className = "mode-badge mode-retry";
+  document.getElementById("mode-display").innerText = "Vòng 2: Làm lại câu sai (Đúng +0.15 / Sai -0.1)";
+  showQuestion();
+}
+
+function finishQuiz() {
+  clearInterval(timer);
+  clearInterval(questionTimer);
+  document.getElementById("quiz").classList.add("hidden");
+  document.getElementById("result").classList.remove("hidden");
+  document.getElementById("review-panel").classList.add("hidden"); 
+
+  const name = document.getElementById("name").value;
+  const cls = document.getElementById("class").value;
+
+  score = Math.round(score * 100000) / 100000;
+  score = Math.max(0, score);
+  document.getElementById("info").innerHTML = `Học sinh: <b>${name}</b> - Lớp: <b>${cls}</b>`;
+  document.getElementById("final-score").innerText = `${score} Điểm`;
+  document.getElementById("stats").innerText = `Thời gian còn lại: ${Math.floor(timeLeft/60)} phút ${timeLeft%60} giây`;
+
+  saveHistory(name, cls, score);
+}
+
+function toggleReview() {
+    document.getElementById("result").classList.add("hidden");
+    document.getElementById("review-panel").classList.remove("hidden");
+    
+    const container = document.getElementById("review-content");
+    container.innerHTML = "";
+
+    examQuestions.forEach((q, index) => {
+        const isCorrect = q.userSelected === q.correct;
+        let userChoiceText = "Không trả lời (Hết giờ)";
+        if (q.userSelected) {
+             userChoiceText = q[q.userSelected];
+        }
+
+        const correctChoiceText = q[q.correct];
+        
+        let html = `<div class="review-item ${isCorrect ? 'review-correct' : 'review-wrong'}">`;
+        // EDIT: Loại bỏ "Câu X." trong phần review
+        html += `<div><strong>Câu ${index + 1}:</strong> ${q.q.replace(/^Câu\s+\d+[.:]\s*/i, "")}</div>`;
+        if (isCorrect) {
+            html += `<div style="margin-top:5px;"><span class="label-ans">Bạn chọn:</span> <span class="txt-green">${userChoiceText} (Đúng)</span></div>`;
+        } else {
+             html += `<div style="margin-top:5px;"><span class="label-ans">Bạn chọn:</span> <span class="txt-red">${userChoiceText}</span></div>`;
+             html += `<div><span class="label-ans">Đáp án đúng:</span> <span class="txt-green">${correctChoiceText}</span></div>`;
+        }
+        html += `</div>`;
+        container.innerHTML += html;
+    });
+}
+
+function closeReview() {
+    document.getElementById("review-panel").classList.add("hidden");
+    document.getElementById("result").classList.remove("hidden");
+}
+
+function saveHistory(name, cls, finalScore) {
+  // Lấy dữ liệu cũ, nếu không có thì tạo mảng rỗng
+  let history = JSON.parse(localStorage.getItem("quizHistory") || "[]");
+  
+  // LUÔN LUÔN PUSH (THÊM MỚI) chứ không ghi đè
+  history.push({
+    "Họ tên": name,
+    "Lớp": cls,
+    "Điểm số": finalScore,
+    "Ngày thi": new Date().toLocaleString()
+  });
+  
+  // Lưu ngược lại vào localStorage
+  localStorage.setItem("quizHistory", JSON.stringify(history));
+}
+
+function exportExcel() {
+  const history = JSON.parse(localStorage.getItem("quizHistory") || "[]");
+  if(history.length === 0) { alert("Chưa có dữ liệu để xuất!"); return; }
+  const ws = XLSX.utils.json_to_sheet(history);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "KetQua");
+  XLSX.writeFile(wb, "Ket_Qua_Trac_Nghiem_Lop_10.xlsx");
+}
+
+function resetAll() {
+  location.reload();
+}
+
+function renderLeaderboard() {
+    let history = JSON.parse(localStorage.getItem("quizHistory") || "[]");
+    const tbody = document.getElementById("leaderboard-body");
+    if (history.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-data">Chưa có dữ liệu học sinh thi.</td></tr>`;
+        return;
+    }
+
+    // Sắp xếp theo điểm giảm dần
+    history.sort((a, b) => b["Điểm số"] - a["Điểm số"]);
+
+    let html = "";
+    history.forEach((item, index) => {
+        let rankClass = "";
+        if (index === 0) rankClass = "rank-1";
+        else if (index === 1) rankClass = "rank-2";
+        else if (index === 2) rankClass = "rank-3";
+
+        html += `<tr class="${rankClass}">
+            <td>${index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : index + 1}</td>
+            <td style="text-align:left; font-weight:500;">${item["Họ tên"]}</td>
+            <td>${item["Lớp"]}</td>
+            <td style="font-weight:bold; color: #5a67d8;">${item["Điểm số"]}</td>
+            <td style="font-size: 0.85rem; color: #718096;">${item["Ngày thi"]}</td>
+        </tr>`;
+    });
+    tbody.innerHTML = html;
+}
+
+function clearHistory() {
+    if(confirm("⚠ CẢNH BÁO: Thao tác này sẽ xóa toàn bộ danh sách điểm của lớp.\nBạn có chắc chắn muốn tiếp tục?")) {
+        localStorage.removeItem("quizHistory");
+        renderLeaderboard();
+        alert("Đã xóa dữ liệu thành công!");
+    }
+}
+
+function unlockAdmin() {
+    let pass = prompt("Nhập mật khẩu giáo viên để mở quyền quản trị:", "");
+    if (pass === TEACHER_PASSWORD) {
+        document.getElementById("teacher-secure-area").classList.remove("hidden");
+        renderLeaderboard();
+    } else {
+        if(pass !== null) alert("Mật khẩu không đúng!");
+    }
+}
+
+function hideAdmin() {
+    document.getElementById("teacher-secure-area").classList.add("hidden");
+}
+
+window.onload = function() {
+    renderLeaderboard();
+}
+</script>
+</body>
+</html>
